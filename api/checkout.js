@@ -1,59 +1,52 @@
 module.exports = async (req, res) => {
   try {
     const apiKey = process.env.SHOPIER_API_KEY;
-    const apiSecret = process.env.SHOPIER_API_SECRET;
-
-    const orderId = "LAVIA-" + Math.floor(100000 + Math.random() * 900000);
-
-    // Shopier API v1 Sipariş Oluşturma İsteği
-    const response = await fetch('https://api.shopier.com/v1/orders', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        platform_order_id: orderId,
-        total_amount: 100.00,
-        currency: 'TRY',
-        buyer: {
-          first_name: 'Lavia',
-          last_name: 'Musteri',
-          email: 'musteri@laviajewelry.com',
-          phone: '05555555555'
-        },
-        billing_address: {
-          address: 'Efeler',
-          city: 'Aydin',
-          country: 'Turkey',
-          postcode: '09100'
-        },
-        shipping_address: {
-          address: 'Efeler',
-          city: 'Aydin',
-          country: 'Turkey',
-          postcode: '09100'
-        }
-      })
-    });
-
-    const data = await response.json();
-
-    // Eğer Shopier ödeme URL'si döndürdüyse doğrudan yönlendir
-    if (data && data.url) {
-      return res.redirect(302, data.url);
-    } 
     
-    // API adresi HTML formu istiyorsa HTML yanıtı üret
-    if (data && data.html) {
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(200).send(data.html);
-    }
+    // Sepetten gelen tutar veya varsayılan değer
+    const amount = req.query.amount || "100.00";
+    const orderNo = "LAVIA-" + Math.floor(100000 + Math.random() * 900000);
 
-    // Beklenmeyen yanıt durumunda hata göster
-    return res.status(400).json({ error: "Shopier Bağlantı Hatası", details: data });
+    // Shopier Doğrudan Ödeme Yönlendirmesi
+    const htmlForm = `
+      <!DOCTYPE html>
+      <html>
+      <head><title>Shopier Güvenli Ödeme</title><meta charset="utf-8"></head>
+      <body>
+        <h3 style="text-align:center; margin-top:50px; font-family:sans-serif;">Shopier Güvenli Ödeme Sayfasına Yönlendiriliyorsunuz...</h3>
+        <form id="shopierForm" action="https://www.shopier.com/ShowProduct/api_pay.php" method="post">
+          <input type="hidden" name="API_KEY" value="${apiKey}">
+          <input type="hidden" name="website_index" value="1">
+          <input type="hidden" name="platform_order_id" value="${orderNo}">
+          <input type="hidden" name="product_name" value="Lavia Jewelry Sipariş Bedeli">
+          <input type="hidden" name="product_type" value="0">
+          <input type="hidden" name="buyer_name" value="Müşteri">
+          <input type="hidden" name="buyer_surname" value="Alıcı">
+          <input type="hidden" name="buyer_email" value="siparis@laviajewelry.com">
+          <input type="hidden" name="buyer_account_age" value="0">
+          <input type="hidden" name="buyer_id_nr" value="11111111111">
+          <input type="hidden" name="buyer_phone" value="05555555555">
+          <input type="hidden" name="billing_address" value="Efeler">
+          <input type="hidden" name="billing_city" value="Aydin">
+          <input type="hidden" name="billing_country" value="Turkey">
+          <input type="hidden" name="billing_postcode" value="09100">
+          <input type="hidden" name="shipping_address" value="Efeler">
+          <input type="hidden" name="shipping_city" value="Aydin">
+          <input type="hidden" name="shipping_country" value="Turkey">
+          <input type="hidden" name="shipping_postcode" value="09100">
+          <input type="hidden" name="total_order_value" value="${amount}">
+          <input type="hidden" name="currency" value="0">
+          <input type="hidden" name="current_language" value="0">
+          <input type="hidden" name="modul_version" value="1.0.4">
+          <input type="hidden" name="random_nr" value="${Math.floor(100000 + Math.random() * 900000)}">
+        </form>
+        <script>document.getElementById('shopierForm').submit();</script>
+      </body>
+      </html>
+    `;
 
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(200).send(htmlForm);
   } catch (error) {
-    return res.status(500).json({ error: error.message });
+    return res.status(500).send("Hata oluştu: " + error.message);
   }
 };
